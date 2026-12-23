@@ -58,7 +58,7 @@ import {
   type McpServerFailure,
   mcpServerNote,
   mcpServerNoteCopy,
-  mcpStartupChoice,
+  canSetMcpStartup,
   offersMcpSignIn,
   projectMcpServerConfigs,
   removeMcpServer,
@@ -1289,9 +1289,9 @@ export function toolFormTargets(
   const chosen = missing.flatMap(({ blocked, environment }) =>
     blocked === null ? [environment] : [],
   );
-  const startups = (
+  const canSetStartup = (
     listed.some((entry) => entry.picked) ? listed.filter((entry) => entry.picked) : listed
-  ).map(({ environment }) => mcpStartupChoice(environment.policy));
+  ).every(({ environment }) => canSetMcpStartup(environment.policy));
   const failed = (attempt?.outcome.failed ?? []).filter(
     ({ environment: { environmentId } }) =>
       picked.has(environmentId) && !reached.has(environmentId),
@@ -1317,12 +1317,8 @@ export function toolFormTargets(
             failed,
             saved: listed.flatMap(({ saved, environment }) => (saved ? [environment] : [])),
           },
-    /** Null while no picked environment lets the user choose how a command starts. */
-    startup: startups.every((startup) => startup === null)
-      ? null
-      : startups.includes("locked")
-        ? ("locked" as const)
-        : ("editable" as const),
+    /** Whether no policy on a picked environment decides how a command starts. */
+    canSetStartup,
     // An environment that is only disconnected may still have the server.
     removed:
       mode.kind === "edit" &&
@@ -1420,7 +1416,7 @@ export function saveServerDraftTo(
       {
         ...commandsFor(environmentId),
         hasServer: (name) => current(name) !== undefined,
-        canSetStartup: mcpStartupChoice(policy) === "editable",
+        canSetStartup: canSetMcpStartup(policy),
       },
     );
     return result ?? GONE;
