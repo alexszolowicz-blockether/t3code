@@ -1,0 +1,12 @@
+// node e2eDav.mjs <port> <root> <ctl>: read-only WebDAV over a real folder. While <ctl>/open exists, GET (open/read) never answers; <ctl>/dir does the same for folder listings.
+import http from "node:http"; import fs from "node:fs"; import path from "node:path";
+const [port, root, ctl] = process.argv.slice(2); let n = 0; const on = (k) => fs.existsSync(path.join(ctl, k));
+const note = (d, s) => { n += d; fs.appendFileSync(ctl + "/log", `${Date.now()} ${s} held=${n}\n`); fs.writeFileSync(ctl + "/held", String(n)); };
+const hold = async (k, s) => { if (!on(k)) return; note(1, `${k} ${s}`); while (on(k)) await new Promise((r) => setTimeout(r, 50)); note(-1, `${k} ${s}`); };
+const item = (u, f) => { const s = fs.statSync(f), d = s.isDirectory(); return `<D:response><D:href>${encodeURI(u)}${d && !u.endsWith("/") ? "/" : ""}</D:href><D:propstat><D:prop><D:resourcetype>${d ? "<D:collection/>" : ""}</D:resourcetype>${d ? "" : `<D:getcontentlength>${s.size}</D:getcontentlength>`}<D:getlastmodified>${s.mtime.toUTCString()}</D:getlastmodified><D:creationdate>${s.mtime.toISOString()}</D:creationdate></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`; };
+http.createServer(async (q, r) => { q.resume(); const u = decodeURI(q.url), f = path.join(root, u); fs.appendFileSync(ctl + "/log", `${Date.now()} ${q.method} ${u} ${q.headers.depth ?? ""}\n`);
+  if (q.method === "OPTIONS") { r.writeHead(200, { DAV: "1", Allow: "OPTIONS, GET, HEAD, PROPFIND" }); return r.end(); }
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } const dir = fs.statSync(f).isDirectory();
+  if (q.method === "PROPFIND") { const deep = q.headers.depth !== "0" && dir; if (deep) await hold("dir", u); const b = u.endsWith("/") ? u : u + "/", x = `<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">${item(u, f)}${deep ? fs.readdirSync(f).map((e) => item(b + e, path.join(f, e))).join("") : ""}</D:multistatus>`; r.writeHead(207, { "content-type": "application/xml; charset=utf-8" }); return r.end(x); }
+  if (q.method === "GET" || q.method === "HEAD") { if (dir) { r.writeHead(200); return r.end(); } if (q.method === "GET") await hold("open", u); if (q.method === "GET" && on("slow")) await new Promise((r) => setTimeout(r, +fs.readFileSync(path.join(ctl, "slow"), "utf8"))); const b = fs.readFileSync(f); r.writeHead(200, { "content-length": b.length, "last-modified": fs.statSync(f).mtime.toUTCString() }); return r.end(q.method === "HEAD" ? undefined : b); }
+  r.writeHead(405); r.end(); }).listen(+port, "127.0.0.1");

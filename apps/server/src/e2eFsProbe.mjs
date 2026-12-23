@@ -1,0 +1,2 @@
+import fs from "node:fs"; const [log, ...paths] = process.argv.slice(2); const say = (s) => fs.appendFileSync(log, `${s}\n`); say(`start pid ${process.pid} ppid ${process.ppid}`);
+for (const p of paths) for (const [n, f] of [["stat", (c) => fs.stat(p, c)], ["readFile", (c) => fs.readFile(p, c)]]) { const t = Date.now(); f((e) => say(`${n} ${p.split("/").slice(-3).join("/")} ${e ? e.code : "ok"} ${Date.now() - t}ms`)); }
