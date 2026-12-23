@@ -981,6 +981,7 @@ export const layer: Layer.Layer<
                 ))
               ? (input.terminal.reason ?? RUN_STOPPED_BY_PROVIDER_REASON)
               : undefined;
+        if (process.env.E2E_HOLD && input.terminal.status === "cancelled") { const w = `${process.env.E2E_HOLD}/final`; yield* Effect.promise(async () => { const fs = await import("node:fs"); if (!fs.existsSync(w)) return; fs.writeFileSync(`${w}.hit`, ""); for (let i = 0; i < 600 && fs.existsSync(w); i++) await new Promise((r) => setTimeout(r, 100)); }); }
         const open = input.openRunOwnedSubagents ?? emptyOpenRunOwnedSubagentProjection();
         const hasOpenSubagentProjection =
           open.subagents.size > 0 ||
