@@ -108,6 +108,7 @@ export const layer: Layer.Layer<
         });
       }
 
+      if (process.env.E2E_HOLD) { const w = `${process.env.E2E_HOLD}/capture`; yield* Effect.promise(async () => { const fs = await import("node:fs"); if (!fs.existsSync(w)) return; fs.writeFileSync(`${w}.hit`, ""); for (let i = 0; i < 600 && fs.existsSync(w); i++) await new Promise((r) => setTimeout(r, 100)); }); }
       const capturedAt = yield* DateTime.now;
       const baselineOrdinalWithinScope = Math.max(0, run.ordinal - 1);
       const isPreserved = (ordinalWithinScope: number) =>
